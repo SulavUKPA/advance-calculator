@@ -1,171 +1,144 @@
 // components/IfBlockBuilder.jsx
-function IfBlockBuilder({
-  ifConditions,
-  setIfConditions,
-  logicConnectors,
-  setLogicConnectors,
-  ifThenValue,
-  setIfThenValue,
-  ifElseValue,
-  setIfElseValue,
-  factors,
-  onAdd,
-  onCancel,
-}) {
+import { useState } from "react";
+
+function IfBlockBuilder({ factors, onAdd, onCancel }) {
+  const [conditions, setConditions] = useState([
+    { parameter: "", operator: "=", value: "", connector: "AND" },
+  ]);
+  const [thenValue, setThenValue] = useState("");
+  const [elseValue, setElseValue] = useState("");
+
   const handleConditionChange = (index, field, value) => {
-    const updated = [...ifConditions];
+    const updated = [...conditions];
     updated[index][field] = value;
-    setIfConditions(updated);
+    setConditions(updated);
   };
 
-  const getOperatorsForType = (paramType) => {
-    return paramType === "variation"
-      ? ["=", "!="]
-      : ["=", "!=", ">", "<", ">=", "<="];
+  const addCondition = () => {
+    setConditions([
+      ...conditions,
+      { parameter: "", operator: "=", value: "", connector: "AND" },
+    ]);
+  };
+
+  const handleSubmit = () => {
+    const validConditions = conditions.filter(
+      (c) => c.parameter && c.value !== ""
+    );
+    if (validConditions.length === 0) return;
+    const payload = {
+      type: "if-block",
+      conditions: validConditions,
+      then: parseFloat(thenValue || 0),
+      else: parseFloat(elseValue || 0),
+    };
+    onAdd(payload);
+    setConditions([
+      { parameter: "", operator: "=", value: "", connector: "AND" },
+    ]);
+    setThenValue("");
+    setElseValue("");
+    if (onCancel) onCancel();
   };
 
   return (
-    <div style={{ border: "1px solid #aaa", padding: 10, marginBottom: 10 }}>
-      <h4>Build IF Block</h4>
+    <div style={{ border: "1px solid #ccc", padding: 10, marginTop: 10 }}>
+      <h4>Conditional (IF) Block</h4>
 
-      {ifConditions.map((condition, index) => {
-        const paramType = factors.find(
-          (f) => f.label === condition.parameter
-        )?.type;
-        const options =
-          factors.find((f) => f.label === condition.parameter)?.options || [];
+      {conditions.map((cond, i) => {
+        const selectedParam = factors.find((f) => f.label === cond.parameter);
+        const isText = selectedParam?.type === "text";
 
         return (
-          <div
-            key={index}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              marginBottom: 6,
-            }}>
-            {index > 0 && (
+          <div key={i} style={{ marginBottom: 10 }}>
+            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              {i > 0 && (
+                <select
+                  value={cond.connector}
+                  onChange={(e) =>
+                    handleConditionChange(i, "connector", e.target.value)
+                  }>
+                  <option value="AND">AND</option>
+                  <option value="OR">OR</option>
+                </select>
+              )}
+
               <select
-                value={logicConnectors[index - 1] || "AND"}
-                onChange={(e) => {
-                  const updated = [...logicConnectors];
-                  updated[index - 1] = e.target.value;
-                  setLogicConnectors(updated);
-                }}>
-                <option value="AND">AND</option>
-                <option value="OR">OR</option>
-              </select>
-            )}
-
-            {/* Parameter */}
-            <select
-              value={condition.parameter}
-              onChange={(e) =>
-                handleConditionChange(index, "parameter", e.target.value)
-              }>
-              <option value="">Select Parameter</option>
-              {factors.map((f) => (
-                <option key={f.label} value={f.label}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-
-            {/* Operator */}
-            <select
-              value={condition.operator}
-              onChange={(e) =>
-                handleConditionChange(index, "operator", e.target.value)
-              }>
-              <option value="">Select</option>
-              {getOperatorsForType(paramType).map((op) => (
-                <option key={op} value={op}>
-                  {op}
-                </option>
-              ))}
-            </select>
-
-            {/* Value */}
-            {paramType === "variation" ? (
-              <select
-                value={condition.value}
+                value={cond.parameter}
                 onChange={(e) =>
-                  handleConditionChange(index, "value", e.target.value)
+                  handleConditionChange(i, "parameter", e.target.value)
                 }>
-                <option value="">Select Value</option>
-                {options.map((opt, i) => (
-                  <option key={i} value={opt.label}>
-                    {opt.label}
+                <option value="">Select Parameter</option>
+                {factors.map((f, j) => (
+                  <option key={j} value={f.label}>
+                    {f.label} ({f.type})
                   </option>
                 ))}
               </select>
-            ) : (
-              <input
-                type="number"
-                value={condition.value}
+
+              <select
+                value={cond.operator}
                 onChange={(e) =>
-                  handleConditionChange(index, "value", e.target.value)
+                  handleConditionChange(i, "operator", e.target.value)
+                }>
+                <option value="=">=</option>
+                <option value="!=">!=</option>
+                {!isText && (
+                  <>
+                    <option value=">">&gt;</option>
+                    <option value=">=">&ge;</option>
+                    <option value="<">&lt;</option>
+                    <option value="<=">&le;</option>
+                  </>
+                )}
+              </select>
+
+              <input
+                type={isText ? "text" : "number"}
+                placeholder={isText ? "Enter value" : "Enter number"}
+                value={cond.value}
+                onChange={(e) =>
+                  handleConditionChange(i, "value", e.target.value)
                 }
               />
-            )}
+            </div>
           </div>
         );
       })}
 
-      <button
-        style={{ marginBottom: 10 }}
-        onClick={() => {
-          setIfConditions([
-            ...ifConditions,
-            { parameter: "", operator: "", value: "" },
-          ]);
-          setLogicConnectors([...logicConnectors, "AND"]); // Default new connector to AND
-        }}>
+      <button onClick={addCondition} style={{ marginBottom: 10 }}>
         + Add Condition
       </button>
 
-      <div>
-        <label>Then: </label>
-        <input
-          type="number"
-          value={ifThenValue}
-          onChange={(e) => setIfThenValue(e.target.value)}
-        />
-        <label style={{ marginLeft: 10 }}>Else: </label>
-        <input
-          type="number"
-          value={ifElseValue}
-          onChange={(e) => setIfElseValue(e.target.value)}
-        />
+      <div style={{ marginTop: 10 }}>
+        <label>
+          Then (if true):{" "}
+          <input
+            type="number"
+            value={thenValue}
+            onChange={(e) => setThenValue(e.target.value)}
+          />
+        </label>
       </div>
 
       <div style={{ marginTop: 10 }}>
-        <button
-          onClick={() => {
-            const parsedThen = parseFloat(ifThenValue);
-            const parsedElse = parseFloat(ifElseValue);
+        <label>
+          Else (if false):{" "}
+          <input
+            type="number"
+            value={elseValue}
+            onChange={(e) => setElseValue(e.target.value)}
+          />
+        </label>
+      </div>
 
-            if (isNaN(parsedThen) || isNaN(parsedElse)) {
-              alert("Then/Else values must be numeric.");
-              return;
-            }
-
-            onAdd({
-              type: "if-block",
-              conditions: ifConditions.map((c, i) => ({
-                ...c,
-                connector: i > 0 ? logicConnectors[i - 1] : null,
-              })),
-              then: parsedThen,
-              else: parsedElse,
-            });
-          }}>
-          Add to Formula
-        </button>
-
-        <button style={{ marginLeft: 10 }} onClick={onCancel}>
-          Cancel
-        </button>
+      <div style={{ marginTop: 10 }}>
+        <button onClick={handleSubmit}>Add IF Block to Formula</button>
+        {onCancel && (
+          <button onClick={onCancel} style={{ marginLeft: 10 }}>
+            Cancel
+          </button>
+        )}
       </div>
     </div>
   );
