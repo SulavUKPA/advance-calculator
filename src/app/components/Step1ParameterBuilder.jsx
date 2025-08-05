@@ -1,235 +1,238 @@
-// components/Step1ParameterBuilder.jsx
+// Step1ParameterBuilder.jsx
 import { useState } from "react";
 
 function Step1ParameterBuilder({ factors, setFactors }) {
-  const [showForm, setShowForm] = useState(false);
-  const [newFactor, setNewFactor] = useState({
-    label: "",
-    type: "variation",
-    options: [],
-  });
-  const [optionLabel, setOptionLabel] = useState("");
-  const [optionValue, setOptionValue] = useState("");
-  const [min, setMin] = useState("");
-  const [max, setMax] = useState("");
-  const [rangeValue, setRangeValue] = useState("");
+  const [formType, setFormType] = useState(null);
+  const [paramName, setParamName] = useState("");
+  const [options, setOptions] = useState([]);
   const [editingIndex, setEditingIndex] = useState(null);
+  const [errors, setErrors] = useState({});
 
   const resetForm = () => {
-    setNewFactor({ label: "", type: "variation", options: [] });
-    setOptionLabel("");
-    setOptionValue("");
-    setMin("");
-    setMax("");
-    setRangeValue("");
+    setFormType(null);
+    setParamName("");
+    setOptions([]);
+    setErrors({});
     setEditingIndex(null);
   };
 
   const handleAddOption = () => {
-    if (newFactor.type === "variation") {
-      setNewFactor({
-        ...newFactor,
-        options: [
-          ...newFactor.options,
-          {
-            label: optionLabel,
-            value: parseFloat(optionValue.replace(/,/g, "")) || 0,
-          },
-        ],
-      });
-      setOptionLabel("");
-      setOptionValue("");
-    } else {
-      setNewFactor({
-        ...newFactor,
-        options: [
-          ...newFactor.options,
-          {
-            min: parseFloat(min.replace(/,/g, "")) || 0,
-            max: parseFloat(max.replace(/,/g, "")) || 0,
-            value: parseFloat(rangeValue.replace(/,/g, "")) || 0,
-          },
-        ],
-      });
-      setMin("");
-      setMax("");
-      setRangeValue("");
-    }
+    setOptions([...options, ""]);
+  };
+
+  const handleOptionChange = (index, value) => {
+    const newOpts = [...options];
+
+    newOpts[index] = value;
+    setOptions(newOpts);
+  };
+
+  const handleOptionRemove = (index) => {
+    const newOpts = [...options];
+    newOpts.splice(index, 1);
+    setOptions(newOpts);
+  };
+
+  const validate = () => {
+    const errs = {};
+    if (!paramName.trim()) errs.paramName = "Parameter name is required.";
+    const exists = factors.some(
+      (f, idx) =>
+        f.label.toLowerCase() === paramName.trim().toLowerCase() &&
+        f.type === formType &&
+        idx !== editingIndex
+    );
+    if (exists)
+      errs.paramName = `${
+        formType === "text" ? "Text" : "Numeric"
+      } Parameter with same name already exists.`;
+    return errs;
   };
 
   const handleSave = () => {
-    const updated = [...factors];
-    if (editingIndex !== null) {
-      updated[editingIndex] = newFactor;
-    } else {
-      updated.push(newFactor);
+    const errs = validate();
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return;
     }
-    setFactors(updated);
+
+    const newParam = {
+      label: paramName.trim(),
+      type: formType,
+      options:
+        formType === "text"
+          ? options.filter(Boolean).map((v) => ({ label: v, value: 0 }))
+          : options
+              .filter((o) => o.min && o.max)
+              .map((o) => ({ ...o, value: 0 })),
+    };
+
+    if (editingIndex !== null) {
+      const updated = [...factors];
+      updated[editingIndex] = newParam;
+      setFactors(updated);
+    } else {
+      setFactors([...factors, newParam]);
+    }
     resetForm();
-    setShowForm(false);
   };
 
-  const handleEdit = (idx) => {
-    setNewFactor({ ...factors[idx] });
-    setEditingIndex(idx);
-    setShowForm(true);
+  const handleEdit = (index) => {
+    const item = factors[index];
+    setFormType(item.type);
+    setParamName(item.label);
+    setOptions(
+      item.type === "text"
+        ? item.options.map((opt) => opt.label)
+        : item.options.map((opt) => ({ min: opt.min, max: opt.max }))
+    );
+    setEditingIndex(index);
+  };
+
+  const handleDelete = (index) => {
+    const updated = [...factors];
+    updated.splice(index, 1);
+    setFactors(updated);
   };
 
   return (
-    <div>
-      <button
-        onClick={() => {
-          resetForm();
-          setShowForm(true);
-        }}>
-        + Add Parameter
-      </button>
+    <div style={{ border: "1px solid #ccc", padding: 15 }}>
+      <h3>Step 1: Define Input Parameters</h3>
 
-      {showForm && (
-        <div style={{ border: "1px solid #ccc", padding: 10, marginTop: 10 }}>
+      <div style={{ marginBottom: 10 }}>
+        <button
+          onClick={() => {
+            resetForm();
+            setFormType("text");
+          }}>
+          + Add Text Input Parameter
+        </button>
+        <button
+          onClick={() => {
+            resetForm();
+            setFormType("numeric");
+          }}
+          style={{ marginLeft: 10 }}>
+          + Add Numeric Input Parameter
+        </button>
+      </div>
+
+      {formType && (
+        <div style={{ padding: 10, border: "1px solid #ddd" }}>
+          <h4>
+            {editingIndex !== null ? "Edit" : "Add"}{" "}
+            {formType === "text" ? "Text" : "Numeric"} Parameter
+          </h4>
           <input
-            placeholder="Label"
-            value={newFactor.label}
-            onChange={(e) =>
-              setNewFactor({ ...newFactor, label: e.target.value })
-            }
+            type="text"
+            placeholder="Parameter Name"
+            value={paramName}
+            onChange={(e) => setParamName(e.target.value)}
+            style={{ display: "block", marginBottom: 5 }}
           />
-          <select
-            value={newFactor.type}
-            onChange={(e) =>
-              setNewFactor({ ...newFactor, type: e.target.value, options: [] })
-            }>
-            <option value="variation">Variation</option>
-            <option value="range">Range</option>
-          </select>
-
-          {newFactor.type === "variation" ? (
-            <div>
-              <input
-                placeholder="Option Label"
-                value={optionLabel}
-                onChange={(e) => setOptionLabel(e.target.value)}
-              />
-              <input
-                placeholder="Option Value"
-                value={optionValue}
-                onChange={(e) => setOptionValue(e.target.value)}
-              />
-              <button onClick={handleAddOption}>Add Option</button>
-              <ul style={{ marginTop: 10 }}>
-                {newFactor.options.map((opt, i) => (
-                  <li key={i}>
-                    <input
-                      value={opt.label}
-                      onChange={(e) => {
-                        const updated = [...newFactor.options];
-                        updated[i].label = e.target.value;
-                        setNewFactor({ ...newFactor, options: updated });
-                      }}
-                      style={{ width: "40%" }}
-                    />
-                    =
-                    <input
-                      value={opt.value}
-                      onChange={(e) => {
-                        const updated = [...newFactor.options];
-                        updated[i].value = e.target.value;
-                        setNewFactor({ ...newFactor, options: updated });
-                      }}
-                      style={{ width: "40%" }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <div>
-              <input
-                placeholder="Min"
-                value={min}
-                onChange={(e) => setMin(e.target.value)}
-              />
-              <input
-                placeholder="Max"
-                value={max}
-                onChange={(e) => setMax(e.target.value)}
-              />
-              <input
-                placeholder="Value"
-                value={rangeValue}
-                onChange={(e) => setRangeValue(e.target.value)}
-              />
-              <button onClick={handleAddOption}>Add Range</button>
-              <ul style={{ marginTop: 10 }}>
-                {newFactor.options.map((opt, i) => (
-                  <li key={i}>
-                    <input
-                      value={opt.min}
-                      onChange={(e) => {
-                        const updated = [...newFactor.options];
-                        updated[i].min = e.target.value;
-                        setNewFactor({ ...newFactor, options: updated });
-                      }}
-                      style={{ width: "20%" }}
-                    />
-                    -
-                    <input
-                      value={opt.max}
-                      onChange={(e) => {
-                        const updated = [...newFactor.options];
-                        updated[i].max = e.target.value;
-                        setNewFactor({ ...newFactor, options: updated });
-                      }}
-                      style={{ width: "20%" }}
-                    />
-                    =
-                    <input
-                      value={opt.value}
-                      onChange={(e) => {
-                        const updated = [...newFactor.options];
-                        updated[i].value = e.target.value;
-                        setNewFactor({ ...newFactor, options: updated });
-                      }}
-                      style={{ width: "40%" }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {errors.paramName && (
+            <span style={{ color: "red" }}>{errors.paramName}</span>
           )}
 
-          <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
-            <button onClick={handleSave}>
-              {editingIndex !== null ? "Update" : "Save"}
-            </button>
-            <button
-              onClick={() => {
-                resetForm();
-                setShowForm(false);
-              }}>
-              Cancel
-            </button>
+          <div style={{ marginTop: 10 }}>
+            <strong>Options (optional)</strong>
+            {formType === "text"
+              ? options.map((opt, i) => (
+                  <div
+                    key={i}
+                    style={{ display: "flex", gap: 5, marginBottom: 5 }}>
+                    <input
+                      type="text"
+                      value={opt}
+                      onChange={(e) => handleOptionChange(i, e.target.value)}
+                    />
+                    <button onClick={() => handleOptionRemove(i)}>
+                      Remove
+                    </button>
+                  </div>
+                ))
+              : options.map((opt, i) => (
+                  <div
+                    key={i}
+                    style={{ display: "flex", gap: 5, marginBottom: 5 }}>
+                    <input
+                      type="number"
+                      placeholder="Min"
+                      value={opt.min}
+                      onChange={(e) =>
+                        handleOptionChange(i, { ...opt, min: e.target.value })
+                      }
+                    />
+                    <input
+                      type="number"
+                      placeholder="Max"
+                      value={opt.max}
+                      onChange={(e) =>
+                        handleOptionChange(i, { ...opt, max: e.target.value })
+                      }
+                    />
+                    <button onClick={() => handleOptionRemove(i)}>
+                      Remove
+                    </button>
+                  </div>
+                ))}
+            <div>
+              <button
+                onClick={() => handleAddOption()}
+                style={{ marginTop: 5 }}>
+                + Add Option
+              </button>
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <button onClick={handleSave}>Save Parameter</button>
+              <button
+                style={{ marginLeft: 8 }}
+                onClick={() => {
+                  resetForm();
+                  setFormType(null);
+                }}>
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      <ul style={{ marginTop: 20 }}>
-        {factors.map((f, idx) => (
-          <li key={idx}>
-            <strong>{f.label}</strong> ({f.type})
-            <ul>
-              {f.options.map((opt, i) => (
-                <li key={i}>
-                  {f.type === "variation"
-                    ? `${opt.label} = ${opt.value}`
-                    : `${opt.min}‑${opt.max} = ${opt.value}`}
-                </li>
-              ))}
-            </ul>
-            <button onClick={() => handleEdit(idx)}>Edit</button>
-          </li>
-        ))}
-      </ul>
+      <h4>Added Input Parameters</h4>
+      {factors.map((f, i) => (
+        <div
+          key={i}
+          style={{ border: "1px solid #eee", padding: 10, marginBottom: 10 }}>
+          <strong>
+            {f.label} ({f.type.toUpperCase()} Input Parameter){" "}
+          </strong>
+          <div style={{ marginTop: 5 }}>
+            {f.options.length ? (
+              f.type === "text" ? (
+                <ul>
+                  {f.options.map((o, idx) => (
+                    <li key={idx}>{o.label}</li>
+                  ))}
+                </ul>
+              ) : (
+                <ul>
+                  {f.options.map((o, idx) => (
+                    <li key={idx}>
+                      {o.min} – {o.max}
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : (
+              <em>No options</em>
+            )}
+          </div>
+          <button onClick={() => handleEdit(i)}>Edit</button>
+          <button onClick={() => handleDelete(i)} style={{ marginLeft: 5 }}>
+            Delete
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
